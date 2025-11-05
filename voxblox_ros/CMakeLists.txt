@@ -1,85 +1,65 @@
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.5)
 project(voxblox_ros)
 
 set(CMAKE_CXX_STANDARD 14)
 
-find_package(catkin_simple REQUIRED)
-catkin_simple(ALL_DEPS_REQUIRED)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(voxblox REQUIRED)
+find_package(gflags_vendor REQUIRED)
+find_package(cv_bridge REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(pcl_conversions REQUIRED)
+find_package(voxblox_msgs REQUIRED)
 
-add_definitions(-std=c++14 -Wall -Wextra)
-
-#############
-# LIBRARIES #
-#############
-cs_add_library(${PROJECT_NAME}
-  src/interactive_slider.cc
-  src/simulation_server.cc
-  src/intensity_server.cc
+add_library(${PROJECT_NAME}
   src/transformer.cc
-  src/tsdf_server.cc
   src/np_tsdf_server.cc
   src/voxfield_server.cc
-  src/voxblox_server.cc
-  src/voxedt_server.cc
-  src/fiesta_server.cc
 )
 
-############
-# BINARIES #
-############
-
-cs_add_executable(voxblox_eval
-  src/voxblox_eval.cc
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
 )
-target_link_libraries(voxblox_eval ${PROJECT_NAME})
 
-cs_add_executable(tsdf_server
-  src/tsdf_server_node.cc
+ament_target_dependencies(${PROJECT_NAME} PUBLIC
+  "rclcpp"
+  "voxblox"
+  "gflags_vendor"
+  "cv_bridge"
+  "tf2_ros"
+  "pcl_conversions"
+  "voxblox_msgs"
 )
-target_link_libraries(tsdf_server ${PROJECT_NAME})
 
-cs_add_executable(np_tsdf_server
+add_executable(np_tsdf_server
   src/np_tsdf_server_node.cc
 )
+ament_target_dependencies(np_tsdf_server ${PROJECT_NAME})
 target_link_libraries(np_tsdf_server ${PROJECT_NAME})
 
-cs_add_executable(intensity_server
-  src/intensity_server_node.cc
-)
-target_link_libraries(intensity_server ${PROJECT_NAME})
-
-cs_add_executable(simulation_eval
-  src/simulation_eval.cc
-)
-target_link_libraries(simulation_eval ${PROJECT_NAME})
-
-cs_add_executable(visualize_tsdf
-  src/visualize_tsdf.cc
-)
-target_link_libraries(visualize_tsdf ${PROJECT_NAME})
-
-cs_add_executable(voxfield_server
+add_executable(voxfield_server
   src/voxfield_server_node.cc
 )
+ament_target_dependencies(voxfield_server ${PROJECT_NAME})
 target_link_libraries(voxfield_server ${PROJECT_NAME})
 
-cs_add_executable(voxblox_server
-  src/voxblox_server_node.cc
+install(TARGETS
+  ${PROJECT_NAME}
+  np_tsdf_server
+  voxfield_server
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
-target_link_libraries(voxblox_server ${PROJECT_NAME})
 
-cs_add_executable(fiesta_server
-  src/fiesta_server_node.cc
+install(DIRECTORY include/
+  DESTINATION include
 )
-target_link_libraries(fiesta_server ${PROJECT_NAME})
 
-cs_add_executable(voxedt_server
-  src/voxedt_server_node.cc
-)
-target_link_libraries(voxedt_server ${PROJECT_NAME})
+ament_export_include_directories(include)
+ament_export_libraries(${PROJECT_NAME})
+ament_export_dependencies(rclcpp voxblox)
 
-##########
-# EXPORT #
-##########
-cs_install()
-cs_export()
+ament_package()
