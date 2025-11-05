@@ -1,29 +1,30 @@
-cmake_minimum_required(VERSION 2.8.12)
+cmake_minimum_required(VERSION 3.5)
 project(voxblox)
 
-find_package(catkin_simple REQUIRED )
-catkin_simple(ALL_DEPS_REQUIRED)
 
-set(CMAKE_MACOSX_RPATH 0)
-add_definitions(-std=c++14 -Wall -Wextra)
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options(-Wall -Wextra)
 
-############
-# PROTOBUF #
-############
-# General idea: first check if we have protobuf catkin, then use that.
-# Otherwise use system protobuf.
-set(PROTO_DEFNS proto/voxblox/Block.proto
-                proto/voxblox/Layer.proto)
-set(BASE_PATH "proto")
-set(PROTOBUF_COMPILE_PYTHON true)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(Eigen3 REQUIRED)
+find_package(minkindr REQUIRED)
+# find_package(eigen_checks REQUIRED)
+find_package(glog REQUIRED)
+find_package(gflags REQUIRED)
+find_package(Threads REQUIRED)
 
-PROTOBUF_CATKIN_GENERATE_CPP2(${BASE_PATH} PROTO_SRCS PROTO_HDRS ${PROTO_DEFNS})
+# PROTOBUF
+find_package(Protobuf REQUIRED)
+set(PROTO_DEFNS proto/voxblox/Block.proto proto/voxblox/Layer.proto)
+protobuf_generate_cpp(PROTO_SRCS PROTO_HDRS ${PROTO_DEFNS})
 
 ####################
 # SET SOURCE FILES #
 ####################
 
-set("${PROJECT_NAME}_SRCS"
+set(${PROJECT_NAME}_SRCS
   src/alignment/icp.cc
   src/core/block.cc
   src/core/esdf_map.cc
@@ -52,96 +53,93 @@ set("${PROJECT_NAME}_SRCS"
   src/utils/neighbor_tools_ex.cc
 )
 
-#############
-# LIBRARIES #
-#############
-cs_add_library(${PROJECT_NAME}_proto
-  ${PROTO_SRCS}
+add_library(${PROJECT_NAME}_proto STATIC ${PROTO_SRCS})
+target_link_libraries(${PROJECT_NAME}_proto PUBLIC ${Protobuf_LIBRARIES})
+add_library(${PROJECT_NAME} SHARED ${${PROJECT_NAME}_SRCS})
+target_link_libraries(${PROJECT_NAME}
+  PUBLIC
+    # eigen_checks
+    ${PROJECT_NAME}_proto
+    glog
+    gflags
+    ${Protobuf_LIBRARIES}
 )
 
-cs_add_library(${PROJECT_NAME}
-  ${${PROJECT_NAME}_SRCS}
+target_include_directories(${PROJECT_NAME}_proto PUBLIC ${Protobuf_INCLUDE_DIRS})
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
 )
-target_link_libraries(${PROJECT_NAME} ${PROJECT_NAME}_proto)
 
-############
-# BINARIES #
-############
-
-add_executable(tsdf_to_esdf
-  test/tsdf_to_esdf.cc
-)
+add_executable(tsdf_to_esdf test/tsdf_to_esdf.cc)
 target_link_libraries(tsdf_to_esdf ${PROJECT_NAME})
 
-add_executable(test_load_esdf
-  test/test_load_esdf.cc
-)
+add_executable(test_load_esdf test/test_load_esdf.cc)
 target_link_libraries(test_load_esdf ${PROJECT_NAME})
 
-#########
-# TESTS #
-#########
+# Tests
 add_custom_target(test_data)
 add_custom_command(TARGET test_data
-                  COMMAND rm -rf test_data
-                  COMMAND mkdir -p test_data
-                  COMMAND cp -r ${CMAKE_SOURCE_DIR}/test/test_data/*
-                                test_data/ || :)
+  COMMAND rm -rf test_data
+  COMMAND mkdir -p test_data
+  COMMAND cp -r ${CMAKE_SOURCE_DIR}/test/test_data/* test_data/ || :)
 
-#add_definitions(-DVISUALIZE_UNIT_TEST_RESULTS)
-
-catkin_add_gtest(test_approx_hash_array
-  test/test_approx_hash_array.cc
-)
+find_package(ament_cmake_gtest REQUIRED)
+ament_add_gtest(test_approx_hash_array test/test_approx_hash_array.cc)
 target_link_libraries(test_approx_hash_array ${PROJECT_NAME})
 
-catkin_add_gtest(test_tsdf_map
-  test/test_tsdf_map.cc
-)
+ament_add_gtest(test_tsdf_map test/test_tsdf_map.cc)
 target_link_libraries(test_tsdf_map ${PROJECT_NAME})
 
-catkin_add_gtest(test_protobuf
-  test/test_protobuf.cc
-)
+ament_add_gtest(test_protobuf test/test_protobuf.cc)
 target_link_libraries(test_protobuf ${PROJECT_NAME})
 
-catkin_add_gtest(test_tsdf_interpolator
-  test/test_tsdf_interpolator.cc
-)
+ament_add_gtest(test_tsdf_interpolator test/test_tsdf_interpolator.cc)
 target_link_libraries(test_tsdf_interpolator ${PROJECT_NAME})
 
-catkin_add_gtest(test_layer
-  test/test_layer.cc
-)
+ament_add_gtest(test_layer test/test_layer.cc)
 target_link_libraries(test_layer ${PROJECT_NAME})
 
-catkin_add_gtest(test_merge_integration
-  test/test_merge_integration.cc
-)
+ament_add_gtest(test_merge_integration test/test_merge_integration.cc)
 target_link_libraries(test_merge_integration ${PROJECT_NAME})
 
-catkin_add_gtest(test_layer_utils
-  test/test_layer_utils.cc
-)
+ament_add_gtest(test_layer_utils test/test_layer_utils.cc)
 target_link_libraries(test_layer_utils ${PROJECT_NAME})
 
-catkin_add_gtest(test_sdf_integrators
-  test/test_sdf_integrators.cc
-)
+ament_add_gtest(test_sdf_integrators test/test_sdf_integrators.cc)
 target_link_libraries(test_sdf_integrators ${PROJECT_NAME})
 
-catkin_add_gtest(test_bucket_queue
-  test/test_bucket_queue.cc
-)
+ament_add_gtest(test_bucket_queue test/test_bucket_queue.cc)
 target_link_libraries(test_bucket_queue ${PROJECT_NAME})
 
-catkin_add_gtest(test_clear_spheres
-  test/test_clear_spheres.cc
-)
+ament_add_gtest(test_clear_spheres test/test_clear_spheres.cc)
 target_link_libraries(test_clear_spheres ${PROJECT_NAME})
 
-##########
-# EXPORT #
-##########
-cs_install()
-cs_export(INCLUDE_DIRS ${CATKIN_DEVEL_PREFIX}/include)
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
+  $<INSTALL_INTERFACE:include>
+  ${EIGEN3_INCLUDE_DIRS}
+)
+target_link_libraries(${PROJECT_NAME} PUBLIC minkindr::minkindr)
+
+# propagate glog/gflags/protobuf to downstream
+ament_export_libraries(${PROJECT_NAME})
+ament_export_include_directories(include)
+ament_export_dependencies(glog gflags Protobuf)
+
+
+# Install targets
+install(TARGETS
+  ${PROJECT_NAME}
+  ${PROJECT_NAME}_proto
+  tsdf_to_esdf
+  test_load_esdf
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
+
+install(DIRECTORY include/ DESTINATION include)
+
+ament_package()

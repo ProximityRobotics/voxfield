@@ -4,8 +4,8 @@
 #include <fstream>
 #include <string>
 
-#include "voxblox/Block.pb.h"
-#include "voxblox/Layer.pb.h"
+#include "../../../../build/voxblox/Block.pb.h"
+#include "../../../../build/voxblox/Layer.pb.h"
 #include "voxblox/utils/protobuf_utils.h"
 
 namespace voxblox {
