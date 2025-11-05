@@ -1,10 +1,8 @@
 #include "voxblox_rviz_plugin/voxblox_multi_mesh_display.h"
 
-#include <OGRE/OgreSceneManager.h>
-#include <OGRE/OgreSceneNode.h>
+#include <OgreSceneManager.h>
+#include <OgreSceneNode.h>
 
-#include <rviz/visualization_manager.h>
-#include <tf/transform_listener.h>
 
 #include "voxblox_rviz_plugin/material_loader.h"
 
@@ -38,7 +36,8 @@ void VoxbloxMultiMeshDisplay::updateVisible() {
     }
     ns_visual_pair.second.setEnabled(visible);
     if (visible) {
-      updateTransformation(&(ns_visual_pair.second), ros::Time::now());
+      builtin_interfaces::msg::Time now = rclcpp::Clock().now();
+      updateTransformation(&(ns_visual_pair.second), now);
     }
   }
 }
@@ -53,7 +52,7 @@ void VoxbloxMultiMeshDisplay::toggleVisibilityAllSLOT() {
 }
 
 void VoxbloxMultiMeshDisplay::processMessage(
-    const voxblox_msgs::MultiMesh::ConstPtr& msg) {
+  std::shared_ptr<const voxblox_msgs::msg::MultiMesh> msg) {
   // Select the matching visual
   auto it = visuals_.find(msg->name_space);
   if (msg->mesh.mesh_blocks.empty()) {
@@ -86,7 +85,7 @@ void VoxbloxMultiMeshDisplay::processMessage(
       }
 
       // convert to normal mesh msg for visual
-      voxblox_msgs::MeshPtr mesh(new voxblox_msgs::Mesh);
+      std::shared_ptr<voxblox_msgs::msg::Mesh> mesh = std::make_shared<voxblox_msgs::msg::Mesh>();
       *mesh = msg->mesh;
       it->second.setMessage(mesh, alpha);
     }
@@ -94,14 +93,14 @@ void VoxbloxMultiMeshDisplay::processMessage(
 }
 
 bool VoxbloxMultiMeshDisplay::updateTransformation(
-    VoxbloxMeshVisual* visual, ros::Time stamp) {
+  VoxbloxMeshVisual* visual, const builtin_interfaces::msg::Time& stamp) {
   // Look up the transform from tf. If it doesn't work we have to skip.
   Ogre::Quaternion orientation;
   Ogre::Vector3 position;
   if (!context_->getFrameManager()->getTransform(
           visual->getFrameId(), stamp, position, orientation)) {
-    ROS_DEBUG(
-        "Error transforming from frame '%s' to frame '%s'",
+    RCLCPP_DEBUG(
+        rclcpp::get_logger("voxblox_rviz_plugin"), "Error transforming from frame '%s' to frame '%s'",
         visual->getFrameId().c_str(), qPrintable(fixed_frame_));
     return false;
   }
@@ -120,7 +119,9 @@ void VoxbloxMultiMeshDisplay::update(float wall_dt, float ros_dt) {
 
 void VoxbloxMultiMeshDisplay::updateAllTransformations() {
   for (auto& visual : visuals_) {
-    updateTransformation(&(visual.second), ros::Time::now());
+    builtin_interfaces::msg::Time now;
+    now = rclcpp::Clock().now();
+    updateTransformation(&(visual.second), now);
   }
 }
 
@@ -128,29 +129,6 @@ void VoxbloxMultiMeshDisplay::fixedFrameChanged() {
   tf_filter_->setTargetFrame(fixed_frame_.toStdString());
   // update the transformation of the visuals w.r.t fixed frame
   updateAllTransformations();
-}
-
-void VoxbloxMultiMeshDisplay::subscribe() {
-  // Override this to allow for custom queue size, the rest is taken from
-  // rviz::MessageFilterDisplay.
-  if (!isEnabled()) {
-    return;
-  }
-  try {
-    ros::TransportHints transport_hint = ros::TransportHints().reliable();
-    // Determine UDP vs TCP transport for user selection.
-    if (unreliable_property_->getBool()) {
-      transport_hint = ros::TransportHints().unreliable();
-    }
-    sub_.subscribe(
-        update_nh_, topic_property_->getTopicStd(), kSubscriberQueueLength,
-        transport_hint);
-    setStatus(rviz::StatusProperty::Ok, "Topic", "OK");
-  } catch (ros::Exception& e) {
-    setStatus(
-        rviz::StatusProperty::Error, "Topic",
-        QString("Error subscribing: ") + e.what());
-  }
 }
 
 void VoxbloxMultiMeshDisplay::onInitialize() {
@@ -161,9 +139,9 @@ void VoxbloxMultiMeshDisplay::onInitialize() {
 }
 
 VisibilityField::VisibilityField(
-    const std::string& name, rviz::BoolProperty* parent,
+    const std::string& name, rviz_common::properties::BoolProperty* parent,
     VoxbloxMultiMeshDisplay* master)
-    : rviz::BoolProperty(
+    : rviz_common::properties::BoolProperty(
           name.c_str(), true,
           "Show or hide the mesh. If the mesh is hidden but not disabled, it "
           "will persist and is incrementally built in the background.",
@@ -262,6 +240,6 @@ void VisibilityField::setEnabledForAll(bool enabled) {
 
 }  // namespace voxblox_rviz_plugin
 
-#include <pluginlib/class_list_macros.h>
+#include <pluginlib/class_list_macros.hpp>
 PLUGINLIB_EXPORT_CLASS(
-    voxblox_rviz_plugin::VoxbloxMultiMeshDisplay, rviz::Display)
+    voxblox_rviz_plugin::VoxbloxMultiMeshDisplay, rviz_common::Display)

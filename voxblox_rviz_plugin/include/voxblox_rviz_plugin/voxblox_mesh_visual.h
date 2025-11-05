@@ -5,15 +5,15 @@
 #include <map>
 #include <string>
 
-#include <OGRE/OgreManualObject.h>
+#include <OgreManualObject.h>
 
 #include <voxblox/core/block_hash.h>
-#include <voxblox_msgs/Mesh.h>
-#include <voxblox_msgs/MultiMesh.h>
+#include <voxblox_msgs/msg/mesh.hpp>
+#include <voxblox_msgs/msg/multi_mesh.hpp>
 
 namespace voxblox_rviz_plugin {
 
-/// Visualizes a single voxblox_msgs::Mesh message.
+/// Visualizes a single voxblox_msgs::msg::Mesh message.
 class VoxbloxMeshVisual {
  public:
   VoxbloxMeshVisual(
@@ -22,7 +22,7 @@ class VoxbloxMeshVisual {
   virtual ~VoxbloxMeshVisual();
 
   void setMessage(
-      const voxblox_msgs::Mesh::ConstPtr& msg,
+      const std::shared_ptr<const voxblox_msgs::msg::Mesh>& msg,
       uint8_t alpha = std::numeric_limits<uint8_t>::max());
 
   // enable / disable visibility

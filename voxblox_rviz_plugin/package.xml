@@ -7,13 +7,28 @@
   <license>BSD</license>
   <author>Zachary Taylor</author>
   
-  <buildtool_depend>catkin</buildtool_depend>
-  <buildtool_depend>catkin_simple</buildtool_depend>
 
-  <depend>rviz</depend>
-  <depend>voxblox</depend>
-  <depend>voxblox_msgs</depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+
+  <build_depend>rviz_common</build_depend>
+  <exec_depend>rviz_common</exec_depend>
+  <build_depend>rviz_rendering</build_depend>
+  <exec_depend>rviz_rendering</exec_depend>
+  <build_depend>rviz_ogre_vendor</build_depend>
+  <exec_depend>rviz_ogre_vendor</exec_depend>
+  <build_depend>rviz_default_plugins</build_depend>
+  <exec_depend>rviz_default_plugins</exec_depend>
+  <build_depend>voxblox</build_depend>
+  <exec_depend>voxblox</exec_depend>
+  <build_depend>voxblox_msgs</build_depend>
+  <exec_depend>voxblox_msgs</exec_depend>
+  <build_depend>minkindr</build_depend>
+  <exec_depend>minkindr</exec_depend>
+  <build_depend>pluginlib</build_depend>
+  <exec_depend>pluginlib</exec_depend>
+
   <export>
-      <rviz plugin="${prefix}/plugin_description.xml"/>
+    <rviz plugin="share/${prefix}/plugin_description.xml"/>
   </export>
 </package>

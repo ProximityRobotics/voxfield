@@ -1,10 +1,8 @@
 #include "voxblox_rviz_plugin/voxblox_mesh_display.h"
 
-#include <OGRE/OgreSceneManager.h>
-#include <OGRE/OgreSceneNode.h>
+#include <OgreSceneManager.h>
+#include <OgreSceneNode.h>
 
-#include <rviz/visualization_manager.h>
-#include <tf/transform_listener.h>
 #include <voxblox_rviz_plugin/material_loader.h>
 
 namespace voxblox_rviz_plugin {
@@ -28,13 +26,16 @@ void VoxbloxMeshDisplay::visibleSLOT() {
     // Set visibility and update the pose if visibility is turned on.
     visual_->setEnabled(visible_property_.getBool());
     if (visible_property_.getBool()) {
-      updateTransformation(ros::Time::now());
+      // Use current time from rclcpp::Clock
+      builtin_interfaces::msg::Time now;
+      now = rclcpp::Clock().now();
+      updateTransformation(now);
     }
   }
 }
 
 void VoxbloxMeshDisplay::processMessage(
-    const voxblox_msgs::Mesh::ConstPtr& msg) {
+  std::shared_ptr<const voxblox_msgs::msg::Mesh> msg) {
   if (!visual_) {
     visual_.reset(
         new VoxbloxMeshVisual(context_->getSceneManager(), scene_node_));
@@ -48,7 +49,7 @@ void VoxbloxMeshDisplay::processMessage(
   }
 }
 
-bool VoxbloxMeshDisplay::updateTransformation(ros::Time stamp) {
+bool VoxbloxMeshDisplay::updateTransformation(const builtin_interfaces::msg::Time& stamp) {
   if (!visual_) {
     // can not get the transform if we don't have a visual
     return false;
@@ -58,8 +59,8 @@ bool VoxbloxMeshDisplay::updateTransformation(ros::Time stamp) {
   Ogre::Vector3 position;
   if (!context_->getFrameManager()->getTransform(
           visual_->getFrameId(), stamp, position, orientation)) {
-    ROS_DEBUG(
-        "Error transforming from frame '%s' to frame '%s'",
+    RCLCPP_DEBUG(
+        rclcpp::get_logger("voxblox_rviz_plugin"), "Error transforming from frame '%s' to frame '%s'",
         visual_->getFrameId().c_str(), qPrintable(fixed_frame_));
     return false;
   }
@@ -70,10 +71,12 @@ bool VoxbloxMeshDisplay::updateTransformation(ros::Time stamp) {
 void VoxbloxMeshDisplay::fixedFrameChanged() {
   tf_filter_->setTargetFrame(fixed_frame_.toStdString());
   // update the transformation of the visuals w.r.t fixed frame
-  updateTransformation(ros::Time::now());
+  builtin_interfaces::msg::Time now;
+  now = rclcpp::Clock().now();
+  updateTransformation(now);
 }
 
 }  // namespace voxblox_rviz_plugin
 
-#include <pluginlib/class_list_macros.h>
-PLUGINLIB_EXPORT_CLASS(voxblox_rviz_plugin::VoxbloxMeshDisplay, rviz::Display)
+#include <pluginlib/class_list_macros.hpp>
+PLUGINLIB_EXPORT_CLASS(voxblox_rviz_plugin::VoxbloxMeshDisplay, rviz_common::Display)

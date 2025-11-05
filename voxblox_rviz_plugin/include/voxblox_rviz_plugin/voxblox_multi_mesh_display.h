@@ -6,8 +6,8 @@
 #include <string>
 #include <unordered_map>
 
-#include <rviz/message_filter_display.h>
-#include <voxblox_msgs/MultiMesh.h>
+#include <rviz_common/message_filter_display.hpp>
+#include <voxblox_msgs/msg/multi_mesh.hpp>
 
 #include "voxblox_rviz_plugin/voxblox_mesh_visual.h"
 
@@ -17,7 +17,7 @@ class VoxbloxMeshVisual;
 class VisibilityField;
 
 class VoxbloxMultiMeshDisplay
-    : public rviz::MessageFilterDisplay<voxblox_msgs::MultiMesh> {
+  : public rviz_common::MessageFilterDisplay<voxblox_msgs::msg::MultiMesh> {
   Q_OBJECT
 
  public:
@@ -32,15 +32,14 @@ class VoxbloxMultiMeshDisplay
 
   // Override subscribe to enable a custom queue size of more than 10.
   static constexpr uint32_t kSubscriberQueueLength = 1000;
-  void subscribe() override;
   void onInitialize() override;
 
   // Automatically update the mesh poses based on their frame_ids.
   void update(float wall_dt, float ros_dt) override;
 
  private:
-  void processMessage(const voxblox_msgs::MultiMesh::ConstPtr& msg) override;
-  bool updateTransformation(VoxbloxMeshVisual* visual, ros::Time stamp);
+  void processMessage(std::shared_ptr<const voxblox_msgs::msg::MultiMesh> msg) override;
+  bool updateTransformation(VoxbloxMeshVisual* visual, const builtin_interfaces::msg::Time& stamp);
   void updateAllTransformations();
 
   // The set of all visuals, identified by namespace.
@@ -51,7 +50,7 @@ class VoxbloxMultiMeshDisplay
   Q_SLOT void visibleSlot();
 
   // Property to set visibility for all submaps.
-  rviz::BoolProperty toggle_visibility_all_property_;
+  rviz_common::properties::BoolProperty toggle_visibility_all_property_;
   Q_SLOT void toggleVisibilityAllSLOT();
 
   // Keep track of the time that elapsed since we last updated the submap poses,
@@ -60,11 +59,11 @@ class VoxbloxMultiMeshDisplay
 };
 
 // Allow the user to show hide sets of submaps based on the name spaces.
-class VisibilityField : public rviz::BoolProperty {
+class VisibilityField : public rviz_common::properties::BoolProperty {
   Q_OBJECT
  public:
   VisibilityField(
-      const std::string& name, rviz::BoolProperty* parent,
+      const std::string& name, rviz_common::properties::BoolProperty* parent,
       VoxbloxMultiMeshDisplay* master);
   void addField(const std::string& field_name);
   void removeField(const std::string& field_name);
