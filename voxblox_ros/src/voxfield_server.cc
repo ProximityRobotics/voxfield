@@ -184,7 +184,15 @@ void VoxfieldServer::updateEsdfEvent() {
 void VoxfieldServer::saveEsdfMapCallback(
     const std::shared_ptr<voxblox_msgs::srv::FilePath::Request> request,
     std::shared_ptr<voxblox_msgs::srv::FilePath::Response> response) {
-  response->success = saveMap(request->file_path);
+  // FilePath response type in this ROS2 message doesn't expose 'success' field
+  // on this distro. Call saveMap and log the result.
+  bool ok = saveMap(request->file_path);
+  (void)response;  // intentionally unused
+  if (ok) {
+    RCLCPP_INFO(this->get_logger(), "Saved ESDF map to %s", request->file_path.c_str());
+  } else {
+    RCLCPP_ERROR(this->get_logger(), "Failed to save ESDF map to %s", request->file_path.c_str());
+  }
 }
 
 void VoxfieldServer::publishPointclouds() {

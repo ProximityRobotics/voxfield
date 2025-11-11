@@ -2,8 +2,9 @@
 
 #include <minkindr_conversions/kindr_msg.h>
 #include <minkindr_conversions/kindr_tf.h>
-#include <minkindr_conversions/kindr_xml.h>
-#include <tf2_eigen/tf2_eigen.h>
+// #include <minkindr_conversions/kindr_xml.h>
+#include <rclcpp/parameter.hpp>
+#include <tf2_eigen/tf2_eigen.hpp>
 
 namespace voxblox {
 // TODO(py): change the name of these transformation, current name
@@ -29,6 +30,43 @@ Transformer::Transformer(const rclcpp::Node::SharedPtr& node)
   timestamp_tolerance_ns_ =
       static_cast<int64_t>(timestamp_tolerance_sec * kNanoSecondsInSecond);
 
+  // Read a 4x4 matrix as a flat double array (row-major). If present,
+  // convert to geometry_msgs::msg::Pose and then to kindr via poseMsgToKindr.
+  auto readMatrixParamToKindr = [&](const std::string& param_name,
+                                    kindr::minimal::QuatTransformationTemplate<FloatingPoint>* out,
+                                    const std::string& invert_param_name) -> bool {
+    std::vector<double> mat_flat;
+    if (!node_->get_parameter(param_name, mat_flat)) {
+      return false;
+    }
+    if (mat_flat.size() != 16) {
+      RCLCPP_WARN(node_->get_logger(), "Parameter %s present but does not contain 16 elements (size=%zu).", param_name.c_str(), mat_flat.size());
+      return false;
+    }
+    // Build Eigen 3x3 rotation (row-major) and translation.
+    Eigen::Matrix3d R;
+    R(0,0) = mat_flat[0]; R(0,1) = mat_flat[1]; R(0,2) = mat_flat[2];
+    R(1,0) = mat_flat[4]; R(1,1) = mat_flat[5]; R(1,2) = mat_flat[6];
+    R(2,0) = mat_flat[8]; R(2,1) = mat_flat[9]; R(2,2) = mat_flat[10];
+    Eigen::Quaterniond q(R);
+    geometry_msgs::msg::Pose pose;
+    pose.position.x = mat_flat[3];
+    pose.position.y = mat_flat[7];
+    pose.position.z = mat_flat[11];
+    pose.orientation.x = q.x();
+    pose.orientation.y = q.y();
+    pose.orientation.z = q.z();
+    pose.orientation.w = q.w();
+    // Convert pose msg to kindr transform.
+    tf::poseMsgToKindr(pose, out);
+    bool invert = false;
+    node_->get_parameter_or(invert_param_name, invert, invert);
+    if (invert) {
+      *out = out->inverse();
+    }
+    return true;
+  };
+
   // Transform settings.
   node_->declare_parameter(
       "use_tf_transforms", use_tf_transforms_);
@@ -48,52 +86,20 @@ Transformer::Transformer(const rclcpp::Node::SharedPtr& node)
         std::bind(&Transformer::transformCallback, this, std::placeholders::_1));
 
     // Retrieve T_D_C from params.
-   XmlRpc::XmlRpcValue T_B_D_xml;
-    // TODO(helenol): split out into a function to avoid duplication.
-    if (nh_private_.getParam("T_B_D", T_B_D_xml)) {
-      kindr::minimal::xmlRpcToKindr(T_B_D_xml, &T_B_D_);
-
-      // See if we need to invert it.
-      bool invert_static_tranform = false;
-      nh_private_.param(
-          "invert_T_B_D", invert_static_tranform, invert_static_tranform);
-      if (invert_static_tranform) {
-        T_B_D_ = T_B_D_.inverse();
-      }
-    }
-    XmlRpc::XmlRpcValue T_B_C_xml;
-    if (nh_private_.getParam("T_B_C", T_B_C_xml)) {
-      kindr::minimal::xmlRpcToKindr(T_B_C_xml, &T_B_C_);
-
-      // See if we need to invert it.
-      bool invert_static_tranform = false;
-      nh_private_.param(
-          "invert_T_B_C", invert_static_tranform, invert_static_tranform);
-      if (invert_static_tranform) {
-        T_B_C_ = T_B_C_.inverse();
-      }
-    }
+    // Try to read T_B_D and T_B_C.
+    readMatrixParamToKindr("T_B_D", &T_B_D_, "invert_T_B_D");
+    readMatrixParamToKindr("T_B_C", &T_B_C_, "invert_T_B_C");
   }
   T_D_C_ = T_B_D_.inverse() * T_B_C_;
   // Or we will use tf_transform, we do not need the calibration parameters
   // lookupTransformTf
   // Model transformation
-  XmlRpc::XmlRpcValue T_C_CH_xml;
-  if (nh_private_.getParam("T_C_CH", T_C_CH_xml)) {
-    kindr::minimal::xmlRpcToKindr(T_C_CH_xml, &T_C_CH_);
-
-    // See if we need to invert it.
-    bool invert_static_tranform = false;
-    nh_private_.param(
-        "invert_T_C_CH", invert_static_tranform, invert_static_tranform);
-    if (invert_static_tranform) {
-      T_C_CH_ = T_C_CH_.inverse();
-    }
-  }
+  // Read optional model transform (4x4 matrix -> pose -> kindr).
+  readMatrixParamToKindr("T_C_CH", &T_C_CH_, "invert_T_C_CH");
 }
 
 void Transformer::transformCallback(
-    const geometry_msgs::msg::TransformStamped::ConstSharedPtr transform_msg) {
+    const geometry_msgs::msg::TransformStamped::ConstSharedPtr& transform_msg) {
   transform_queue_.push_back(*transform_msg);
 }
 
@@ -142,7 +148,8 @@ bool Transformer::lookupTransformTf(
     return false;
   }
 
-  tf::transformTFToKindr(tf_transform, transform);
+  // Convert the stamped message's inner Transform to kindr.
+  tf::transformMsgToKindr(tf_transform.transform, transform);
   return true;
 }
 

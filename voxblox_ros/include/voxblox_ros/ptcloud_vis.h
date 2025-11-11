@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <string>
 
-#include <eigen_conversions/eigen_msg.h>
 #include <pcl/point_types.h>
 #include <pcl_conversions/pcl_conversions.h>
 #include <visualization_msgs/msg/marker.hpp>

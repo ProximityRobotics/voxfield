@@ -28,7 +28,7 @@
 #include <limits>
 #include <string>
 
-#include <eigen_conversions/eigen_msg.h>
+#include <builtin_interfaces/msg/time.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
 #include <voxblox/core/common.h>
@@ -155,7 +155,8 @@ inline void generateVoxbloxMeshMsg(
   CHECK_NOTNULL(mesh_msg);
   CHECK_NOTNULL(mesh_layer);
 
-  mesh_msg->header.stamp = ros::Time::now();
+  // Set header stamp to zero (no node available here). Caller may overwrite.
+  mesh_msg->header.stamp = builtin_interfaces::msg::Time();
 
   BlockIndexList mesh_indices;
   mesh_layer->getAllUpdatedMeshes(&mesh_indices);
@@ -278,7 +279,9 @@ inline void fillMarkerWithMesh(
 
     for (size_t i = 0u; i < mesh->vertices.size(); i++) {
       geometry_msgs::msg::Point point_msg;
-      tf::pointEigenToMsg(mesh->vertices[i].cast<double>(), point_msg);
+      point_msg.x = mesh->vertices[i].x();
+      point_msg.y = mesh->vertices[i].y();
+      point_msg.z = mesh->vertices[i].z();
       marker->points.push_back(point_msg);
       marker->colors.push_back(getVertexColor(mesh, color_mode, i));
     }
