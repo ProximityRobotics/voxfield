@@ -1,3 +1,5 @@
+**DISCLAIMER: This is an unofficial, community-maintained fork from [voxfield](https://github.com/VIS4ROB-lab/voxfield). It is not affiliated with or endorsed by the original `voxfield` project authors.**
+
 This repository represents the official implementation of the paper:
 
 ## Voxfield: Non-Projective Signed Distance Fields for Online Planning and 3D Reconstruction
