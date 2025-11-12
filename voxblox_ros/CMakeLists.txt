@@ -56,6 +56,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   glog::glog
   tf2::tf2
   tf2_eigen::tf2_eigen
+  tf2_geometry_msgs::tf2_geometry_msgs
 )
 
 if(TARGET voxblox::voxblox)
