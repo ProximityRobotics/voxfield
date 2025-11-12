@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<package format="2">
+<package format="3">
   <name>voxblox_rviz_plugin</name>
   <version>0.0.0</version>
   <description>RViz plugin for displaying incremental voxblox mesh messages.</description>
@@ -29,6 +29,6 @@
   <exec_depend>pluginlib</exec_depend>
 
   <export>
-    <rviz plugin="share/${prefix}/plugin_description.xml"/>
+    <rviz_common plugin="${prefix}/plugin_description.xml"/>
   </export>
 </package>

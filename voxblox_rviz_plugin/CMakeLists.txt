@@ -1,8 +1,7 @@
-
 cmake_minimum_required(VERSION 3.5)
 project(voxblox_rviz_plugin)
 
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall)
 
@@ -64,6 +63,9 @@ ament_target_dependencies(${PROJECT_NAME}
   Qt5
   pluginlib
 )
+
+pluginlib_export_plugin_description_file(rviz_common plugin_description.xml)
+
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../voxblox/include>
@@ -75,6 +77,11 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 # EXPORT #
 ##########
 
+install(TARGETS ${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
 
 install(FILES plugin_description.xml
   DESTINATION share/${PROJECT_NAME})
@@ -84,5 +91,9 @@ install(DIRECTORY icons/
 
 install(DIRECTORY include/
   DESTINATION include)
+
+ament_export_include_directories(include)
+ament_export_libraries(${PROJECT_NAME})
+ament_export_dependencies(rviz_common)
 
 ament_package()

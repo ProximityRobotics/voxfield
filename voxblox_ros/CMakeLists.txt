@@ -20,6 +20,7 @@ find_package(std_srvs REQUIRED)
 find_package(minkindr_conversions REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(rviz_common REQUIRED)
 
 add_library(${PROJECT_NAME}
   src/transformer.cc
@@ -47,6 +48,7 @@ ament_target_dependencies(${PROJECT_NAME} PUBLIC
   "minkindr_conversions"
   "visualization_msgs"
   "geometry_msgs"
+  "rviz_common"
 )
 
 # Link voxblox libraries including the proto library
@@ -101,6 +103,12 @@ install(TARGETS
 install(DIRECTORY include/
   DESTINATION include
 )
+
+install(
+  DIRECTORY launch cfg
+  DESTINATION share/${PROJECT_NAME}
+)
+
 
 ament_export_include_directories(include)
 ament_export_libraries(${PROJECT_NAME})
