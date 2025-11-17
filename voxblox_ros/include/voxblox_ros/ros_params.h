@@ -29,9 +29,9 @@ inline TsdfMap::Config getTsdfMapConfigFromRosParam(
    */
   double voxel_size = tsdf_config.tsdf_voxel_size;
   int voxels_per_side = tsdf_config.tsdf_voxels_per_side;
-  node->declare_parameter("tsdf_voxel_size", voxel_size);
+//   node->declare_parameter("tsdf_voxel_size", voxel_size);
   node->get_parameter("tsdf_voxel_size", voxel_size);
-  node->declare_parameter("tsdf_voxels_per_side", voxels_per_side);
+//   node->declare_parameter("tsdf_voxels_per_side", voxels_per_side);
   node->get_parameter("tsdf_voxels_per_side", voxels_per_side);
   if (!isPowerOfTwo(voxels_per_side)) {
     RCLCPP_ERROR(

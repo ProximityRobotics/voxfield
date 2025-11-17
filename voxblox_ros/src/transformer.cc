@@ -15,9 +15,9 @@ Transformer::Transformer(const rclcpp::Node::SharedPtr& node)
       sensor_frame_(""),
       use_tf_transforms_(true),
       timestamp_tolerance_ns_(1000000) {
-  node_->declare_parameter("world_frame", world_frame_);
+  // node_->declare_parameter("world_frame", world_frame_);
   node_->get_parameter("world_frame", world_frame_);
-  node_->declare_parameter("sensor_frame", sensor_frame_);
+  // node_->declare_parameter("sensor_frame", sensor_frame_);
   node_->get_parameter("sensor_frame", sensor_frame_);
 
   const double kNanoSecondsInSecond = 1.0e9;
@@ -78,9 +78,9 @@ Transformer::Transformer(const rclcpp::Node::SharedPtr& node)
   // dynamic coordinate frame is in) and the static should be T_D_C (where
   // C is the sensor frame that produces the depth data). It is possible to
   // specify T_C_D and set invert_static_tranform to true.
+  tf_buffer_ = std::make_shared<tf2_ros::Buffer>(node_->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
   if (!use_tf_transforms_) {
-    tf_buffer_ = std::make_shared<tf2_ros::Buffer>(node_->get_clock());
-    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
     transform_sub_ = node_->create_subscription<geometry_msgs::msg::TransformStamped>(
         "transform", 40,
         std::bind(&Transformer::transformCallback, this, std::placeholders::_1));
