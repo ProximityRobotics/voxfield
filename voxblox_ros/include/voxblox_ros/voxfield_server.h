@@ -28,6 +28,8 @@ class VoxfieldServer : public NpTsdfServer {
       const MeshIntegratorConfig& mesh_config);
   virtual ~VoxfieldServer() {}
 
+  void init();
+
   void generateEsdfCallback(
       const std::shared_ptr<std_srvs::srv::Empty::Request> request,
       std::shared_ptr<std_srvs::srv::Empty::Response> response);

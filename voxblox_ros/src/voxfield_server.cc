@@ -12,14 +12,43 @@
 namespace voxblox {
 
 VoxfieldServer::VoxfieldServer(const rclcpp::NodeOptions& options)
-    : VoxfieldServer(
-          options, getEsdfMapConfigFromRosParam(std::make_shared<rclcpp::Node>("voxfield", options)),
-          getEsdfVoxfieldIntegratorConfigFromRosParam(
-              std::make_shared<rclcpp::Node>("voxfield", options)),
-          getTsdfMapConfigFromRosParam(std::make_shared<rclcpp::Node>("voxfield", options)),
-          getNpTsdfIntegratorConfigFromRosParam(
-              std::make_shared<rclcpp::Node>("voxfield", options)),
-          getMeshIntegratorConfigFromRosParam(std::make_shared<rclcpp::Node>("voxfield", options))) {}
+    : NpTsdfServer(options),
+      clear_sphere_for_planning_(false),
+      publish_esdf_map_(false),
+      publish_traversable_(false),
+      traversability_radius_(1.0),
+      incremental_update_(true),
+      num_subscribers_esdf_map_(0) {}
+
+void VoxfieldServer::init() {
+  // Call parent init.
+  NpTsdfServer::init();
+
+  // Get all params from ROS
+  EsdfMap::Config esdf_config =
+      getEsdfMapConfigFromRosParam(this->shared_from_this());
+  EsdfVoxfieldIntegrator::Config esdf_integrator_config =
+      getEsdfVoxfieldIntegratorConfigFromRosParam(this->shared_from_this());
+
+  // ADD(py): Set up Occupancy map and integrator
+  // Only for evaluation
+  OccupancyMap::Config occ_config;
+  occ_config.occupancy_voxel_size = esdf_config.esdf_voxel_size;
+  occ_config.occupancy_voxels_per_side = esdf_config.esdf_voxels_per_side;
+  OccTsdfIntegrator::Config occ_tsdf_integrator_config;
+  occupancy_map_.reset(new OccupancyMap(occ_config));
+  occupancy_integrator_.reset(new OccTsdfIntegrator(
+      occ_tsdf_integrator_config, tsdf_map_->getTsdfLayerPtr(),
+      occupancy_map_->getOccupancyLayerPtr()));
+
+  // Set up map and integrator.
+  esdf_map_.reset(new EsdfMap(esdf_config));
+  esdf_integrator_.reset(new EsdfVoxfieldIntegrator(
+      esdf_integrator_config, tsdf_map_->getTsdfLayerPtr(),
+      esdf_map_->getEsdfLayerPtr()));
+
+  setupRos();
+}
 
 VoxfieldServer::VoxfieldServer(
     const rclcpp::NodeOptions& options, const EsdfMap::Config& esdf_config,
@@ -244,7 +273,7 @@ void VoxfieldServer::publishMap(bool reset_remote_map) {
     publish_map_timer.Stop();
   }
   num_subscribers_esdf_map_ = subscribers;
-  NpTsdfServer::publishMap();
+  NpTsdfServer::publishMap(reset_remote_map);
 }
 
 bool VoxfieldServer::saveMap(const std::string& file_path) {

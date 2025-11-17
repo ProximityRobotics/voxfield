@@ -47,6 +47,8 @@ class NpTsdfServer : public rclcpp::Node {
       const MeshIntegratorConfig& mesh_config);
   virtual ~NpTsdfServer() {}
 
+  void init();
+
   void getServerConfigFromRosParam();
 
   void insertPointcloud(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& pointcloud);
@@ -167,6 +169,10 @@ class NpTsdfServer : public rclcpp::Node {
       const cv::Mat& depth_image) const;  // NOLINT
 
  protected:
+  void constructorImpl(
+      const TsdfMap::Config& config,
+      const NpTsdfIntegratorBase::Config& integrator_config,
+      const MeshIntegratorConfig& mesh_config, const ICP::Config& icp_config);
   /**
    * Gets the next pointcloud that has an available transform to process from
    * the queue.

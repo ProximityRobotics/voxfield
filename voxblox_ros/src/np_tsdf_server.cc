@@ -8,10 +8,41 @@
 namespace voxblox {
 
 NpTsdfServer::NpTsdfServer(const rclcpp::NodeOptions& options)
-    : NpTsdfServer(
-          options, getTsdfMapConfigFromRosParam(std::make_shared<rclcpp::Node>("np_tsdf_server", options)),
-          getNpTsdfIntegratorConfigFromRosParam(std::make_shared<rclcpp::Node>("np_tsdf_server", options)),
-          getMeshIntegratorConfigFromRosParam(std::make_shared<rclcpp::Node>("np_tsdf_server", options))) {}
+    : Node("np_tsdf_server", options),
+      verbose_(true),
+      world_frame_("world"),
+      icp_corrected_frame_("icp_corrected"),
+      pose_corrected_frame_("pose_corrected"),
+      max_block_distance_from_body_(std::numeric_limits<FloatingPoint>::max()),
+      slice_level_(0.5),
+      use_freespace_pointcloud_(false),
+      color_map_(new RainbowColorMap()),
+      publish_pointclouds_on_update_(false),
+      publish_slices_(false),
+      publish_pointclouds_(false),
+      publish_tsdf_map_(false),
+      cache_mesh_(false),
+      enable_icp_(false),
+      accumulate_icp_corrections_(true),
+      pointcloud_queue_size_(1),
+      num_subscribers_tsdf_map_(0),
+      min_time_between_msgs_(rclcpp::Duration::from_seconds(0.0)),
+      last_msg_time_ptcloud_(this->get_clock()->now()),
+      transformer_(nullptr) {}
+
+void NpTsdfServer::init() {
+  // Get all params from ROS
+  TsdfMap::Config tsdf_config =
+      getTsdfMapConfigFromRosParam(this->shared_from_this());
+  NpTsdfIntegratorBase::Config integrator_config =
+      getNpTsdfIntegratorConfigFromRosParam(this->shared_from_this());
+  MeshIntegratorConfig mesh_config =
+      getMeshIntegratorConfigFromRosParam(this->shared_from_this());
+  ICP::Config icp_config = getICPConfigFromRosParam(this->shared_from_this());
+
+  // All other construction after ROS params are parsed.
+  constructorImpl(tsdf_config, integrator_config, mesh_config, icp_config);
+}
 
 NpTsdfServer::NpTsdfServer(
     const rclcpp::NodeOptions& options,
@@ -37,8 +68,24 @@ NpTsdfServer::NpTsdfServer(
       pointcloud_queue_size_(1),
       num_subscribers_tsdf_map_(0),
       min_time_between_msgs_(rclcpp::Duration::from_seconds(0.0)),
+      last_msg_time_ptcloud_(this->get_clock()->now()),
       transformer_(nullptr) {  // will construct below when safe
+  ICP::Config icp_config = getICPConfigFromRosParam(this->shared_from_this());
+  constructorImpl(config, integrator_config, mesh_config, icp_config);
+}
+
+void NpTsdfServer::constructorImpl(
+    const TsdfMap::Config& config,
+    const NpTsdfIntegratorBase::Config& integrator_config,
+    const MeshIntegratorConfig& mesh_config, const ICP::Config& icp_config) {
   getServerConfigFromRosParam();
+
+  this->declare_parameter("T_B_D", std::vector<double>{});
+  this->declare_parameter("invert_T_B_D", false);
+  this->declare_parameter("T_B_C", std::vector<double>{});
+  this->declare_parameter("invert_T_B_C", false);
+  this->declare_parameter("T_C_CH", std::vector<double>{});
+  this->declare_parameter("invert_T_C_CH", false);
 
   // Construct Transformer with a node SharedPtr if possible.
   // Use shared_from_this() guarded by try/catch because shared_from_this()
@@ -71,8 +118,7 @@ NpTsdfServer::NpTsdfServer(
   gsdf_slice_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(
       "gsdf_slice", 1);
 
-  this->declare_parameter(
-      "pointcloud_queue_size", pointcloud_queue_size_);
+  // this->declare_parameter("pointcloud_queue_size", pointcloud_queue_size_);
   this->get_parameter(
       "pointcloud_queue_size", pointcloud_queue_size_);
   pointcloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
@@ -143,7 +189,7 @@ NpTsdfServer::NpTsdfServer(
   mesh_layer_.reset(new MeshLayer(tsdf_map_->block_size()));
   mesh_integrator_.reset(new MeshIntegrator<TsdfVoxel>(
       mesh_config, tsdf_map_->getTsdfLayerPtr(), mesh_layer_.get()));
-  icp_.reset(new ICP(getICPConfigFromRosParam(std::make_shared<rclcpp::Node>("np_tsdf_server", options))));
+  icp_.reset(new ICP(icp_config));
 
   // Advertise services.
   generate_mesh_srv_ = this->create_service<std_srvs::srv::Empty>(
@@ -567,15 +613,16 @@ bool NpTsdfServer::getNextPointcloudFromQueue(
  }
  
  void NpTsdfServer::insertPointcloud(
-     const sensor_msgs::msg::PointCloud2::ConstSharedPtr& pointcloud_msg_in) {
-    if (rclcpp::Time(pointcloud_msg_in->header.stamp) - last_msg_time_ptcloud_ >
-        min_time_between_msgs_) {
-      last_msg_time_ptcloud_ = pointcloud_msg_in->header.stamp;
-      // So we have to process the queue anyway... Push this back.
-      pointcloud_queue_.push(pointcloud_msg_in);
-    }
- 
-   Transformation T_G_C;
+    const sensor_msgs::msg::PointCloud2::ConstSharedPtr& pointcloud_msg_in) {
+  if (rclcpp::Time(pointcloud_msg_in->header.stamp, this->get_clock()->get_clock_type()) -
+          last_msg_time_ptcloud_ >
+      min_time_between_msgs_) {
+    last_msg_time_ptcloud_ =
+        rclcpp::Time(pointcloud_msg_in->header.stamp, this->get_clock()->get_clock_type());
+    pointcloud_queue_.push(pointcloud_msg_in);
+  }
+
+  Transformation T_G_C;
   sensor_msgs::msg::PointCloud2::ConstSharedPtr pointcloud_msg;
    bool processed_any = false;
    while (

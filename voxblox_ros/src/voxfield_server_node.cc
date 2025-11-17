@@ -10,6 +10,7 @@ int main(int argc, char** argv) {
   google::InstallFailureSignalHandler();
 
   auto node = std::make_shared<voxblox::VoxfieldServer>(rclcpp::NodeOptions());
+  node->init();
 
   rclcpp::spin(node);
   rclcpp::shutdown();
