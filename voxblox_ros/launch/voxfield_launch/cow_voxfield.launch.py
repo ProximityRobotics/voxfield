@@ -29,7 +29,7 @@ def generate_launch_description():
       DeclareLaunchArgument("process_every_nth_frame", default_value="1"),
       DeclareLaunchArgument(
           "bag_file",
-          default_value="/media/yuepan/SeagateNew/1_data/thesis_dataset/cow_lady_dataset.bag"),
+          default_value="/home/robot/data/data-ros2"),
       DeclareLaunchArgument("robot_model_file", default_value=default_model),
   ]
 
@@ -43,7 +43,7 @@ def generate_launch_description():
       executable="voxfield_server",
       name="voxblox_node",
       output="screen",
-      arguments=["-alsologtostderr"],
+      arguments=["-alsologtostderr", "--"],
       remappings=[
           ("pointcloud", "/camera/depth_registered/points"),
           ("transform", "/kinect/vrpn_client/estimated_transform"),
