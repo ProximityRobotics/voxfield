@@ -1,0 +1,17 @@
+# B is the body frame of the robot, C is the camera/sensor frame creating
+# the pointclouds, and D is the 'dynamic' frame; i.e., incoming pose messages
+# are assumed to be T_G_D.
+
+voxblox_node:
+  ros__parameters:
+    # model transformation (switch axis)
+    T_C_CH: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    invert_T_C_CH: true
+
+    # camera intrinsics
+    sensor_is_lidar: true
+    width: 1024  # Px
+    height: 64 # Px
+    fov_up: 12.5  # deg
+    fov_down: -12.5  # deg
+    smooth_thre_ratio: 0.05
